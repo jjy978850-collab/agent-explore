@@ -1,6 +1,6 @@
 {
   "_comment": "配置说明：将 mock 设为 false 并填入真实 Key 即可启用真实模型与搜索。默认使用 agent 主模型（main_model）完成关键词提取、制卡推荐与语言库预翻译；如需单独的卡片模型，可另加 card_model 覆盖。主模型使用 OpenAI 兼容接口（支持 DeepSeek / 通义 / Kimi / OpenAI / Agnes 等）。",
-  "mock": false,
+  "mock": true,
   "main_model": {
     "api_base": "https://apihub.agnes-ai.com/v1",
     "api_key": "YOUR_API_KEY",
