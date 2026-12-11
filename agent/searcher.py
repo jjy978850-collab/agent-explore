@@ -125,6 +125,56 @@ def _mock_search(keyword: str, tavily_cfg: Dict) -> List[Dict]:
     return results
 
 
+
+# ---------- 多源检索：RSS ----------
+def _rss_search(keyword: str, feeds: List[str]) -> List[Dict]:
+    """从 RSS 订阅源里按关键词过滤条目（标准库解析，无新依赖）。"""
+    import re
+    import xml.etree.ElementTree as ET
+
+    terms = [t for t in re.split(r"\s+", keyword) if t]
+    out = []
+    for feed in feeds or []:
+        try:
+            resp = requests.get(feed, timeout=15, headers={"User-Agent": "agent-explore/1.0"})
+            resp.raise_for_status()
+            root = ET.fromstring(resp.content)
+        except Exception:
+            continue
+        for item in root.iter("item"):
+            title = (item.findtext("title") or "").strip()
+            link = (item.findtext("link") or "").strip()
+            desc = re.sub(r"<[^>]+>", "", item.findtext("description") or "").strip()
+            if not link:
+                continue
+            hay = (title + " " + desc).lower()
+            if terms and not any(t.lower() in hay for t in terms):
+                continue
+            out.append({"title": title, "url": link, "content": desc[:500], "source": "rss"})
+    return out
+
+
+def _title_key(title: str) -> str:
+    import re
+    return re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "", (title or "").lower())
+
+
+def _merge_sources(*groups: List[Dict]) -> List[Dict]:
+    """多源合并：按 URL 与标题归一化去重，保留先到的一条。"""
+    seen_url, seen_title, out = set(), set(), []
+    for group in groups:
+        for r in group:
+            url = (r.get("url") or "").strip()
+            tk = _title_key(r.get("title", ""))
+            if not url or url in seen_url or (tk and tk in seen_title):
+                continue
+            seen_url.add(url)
+            if tk:
+                seen_title.add(tk)
+            out.append(r)
+    return out
+
+
 def search_keyword(keyword: str, force: bool = False) -> Dict:
     """检索单个关键词。返回 {keyword, cached, results, error}。"""
     cfg = cfg_mod.load()
@@ -145,7 +195,18 @@ def search_keyword(keyword: str, force: bool = False) -> Dict:
         if cfg.get("mock"):
             results = _mock_search(keyword, cfg["tavily"])
         else:
-            results = _tavily_search(keyword, cfg["tavily"])
+            # 多源：Tavily + RSS 订阅源，合并去重；单源失败不阻断
+            groups = []
+            try:
+                groups.append(_tavily_search(keyword, cfg["tavily"]))
+            except Exception:
+                pass
+            feeds = (cfg.get("sources") or {}).get("rss_feeds") or []
+            if feeds:
+                groups.append(_rss_search(keyword, feeds))
+            if not groups:
+                raise RuntimeError("所有检索源均失败")
+            results = _merge_sources(*groups)
     except Exception as e:  # noqa: BLE001
         return {"keyword": keyword, "cached": False, "results": [], "error": str(e)}
 

@@ -32,10 +32,12 @@ world for you, then tells you in words you actually want to read.
    the agent main model extracts keywords
 2. **No duplicate extraction**: local JSON records MD5 hashes of processed
    files; unchanged preferences are not re-extracted
-3. **Web search**: Tavily Search API per keyword, each keyword searched at
-   most once per 24 hours
-4. **Card making**: results become Chinese information cards (title, summary,
-   recommendation, tags, source link), deduplicated by URL
+3. **Multi-source search**: Tavily + RSS feeds per keyword, merged and
+   deduplicated by URL and normalized title; each keyword searched at most
+   once per 24 hours
+4. **Event aggregation + card making**: reports of the same event are
+   clustered and merged into one card (extra links kept in `sources`);
+   cards carry title, summary, recommendation, tags, source link
 5. **Swipe UI**: cards in random order; click sides or swipe for a random
    next card; Enter for details
 6. **Language library**: default language follows the connected agent; add

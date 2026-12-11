@@ -44,13 +44,13 @@ _USER_TMPL = """这是你了解到的用户偏好与性格：
 请把以下关于「{keyword}」的搜索结果，整理成主动推荐给他的中文信息卡片。
 
 要求：
-1. 每条结果生成一张卡片，保持原始链接 url 不变。
+1. 结果已按事件分组（group 字段相同为同一事件）：同一事件只生成一张卡片，综合各家报道说清全貌，url 用信息最全的一条，其余链接放进 sources 数组。不同事件各一张。
 2. title：中文标题，简洁有信息量。
 3. summary：2~3 句通俗中文讲清核心内容，像懂他的朋友转述，不要新闻腔。
 4. recommendation：一句给他的建议——这条信息为什么值得他看、和他关注的方向有什么关系、可以怎么用。结合他的偏好与性格表达。
 5. tags：3~5 个核心标签（中文或英文术语）。
 6. 只返回 JSON 数组，不要任何解释。格式：
-[{{"title":"...","summary":"...","recommendation":"...","tags":["..."],"url":"..."}}]
+[{{"title":"...","summary":"...","recommendation":"...","tags":["..."],"url":"...","sources":["..."]}}]
 
 搜索结果：
 {results_json}
@@ -69,12 +69,37 @@ def _load_preferences() -> str:
     return "\n".join(texts) or "（暂无偏好记录，按通用通俗风格推荐）"
 
 
+
+def _cluster_events(results: List[Dict]) -> List[List[Dict]]:
+    """事件聚合：标题词集相似的结果归为同一事件，制卡时合并成一张。"""
+    import re
+
+    def tokens(title: str):
+        return set(re.findall(r"[a-z0-9]+|[\u4e00-\u9fff]{2,}", (title or "").lower()))
+
+    clusters: List[List[Dict]] = []
+    for r in results:
+        rt = tokens(r.get("title", ""))
+        placed = False
+        for cluster in clusters:
+            ct = tokens(cluster[0].get("title", ""))
+            if rt and ct and len(rt & ct) / max(1, len(rt | ct)) >= 0.3:
+                cluster.append(r)
+                placed = True
+                break
+        if not placed:
+            clusters.append([r])
+    return clusters
+
+
 def _make_via_model(keyword: str, results: List[Dict], model_cfg: Dict) -> List[Dict]:
     if not results:
         return []
+    clusters = _cluster_events(results)
     payload = [
-        {"title": r.get("title", ""), "url": r.get("url", ""), "content": r.get("content", "")}
-        for r in results
+        {"group": gi, "title": r.get("title", ""), "url": r.get("url", ""),
+         "content": r.get("content", ""), "source": r.get("source", "")}
+        for gi, cluster in enumerate(clusters) for r in cluster
     ]
     import json
 
@@ -112,6 +137,7 @@ def _make_via_model(keyword: str, results: List[Dict], model_cfg: Dict) -> List[
                 "title": str(item.get("title") or "").strip() or "无标题",
                 "summary": str(item.get("summary") or "").strip(),
                 "recommendation": str(item.get("recommendation") or "").strip(),
+                "sources": [str(u).strip() for u in (item.get("sources") or []) if str(u).strip()],
                 "tags": [str(t).strip() for t in (item.get("tags") or []) if str(t).strip()],
                 "url": url,
             }
@@ -185,6 +211,7 @@ def ingest_cards(keyword: str, raw_cards: List[Dict]) -> Dict:
                 "summary": c.get("summary") or "",
                 "recommendation": c.get("recommendation") or "",
                 "translations": c.get("translations") or {},
+                "sources": c.get("sources") or [],
                 "tags": c.get("tags") or [],
                 "url": url,
                 "keyword": keyword,

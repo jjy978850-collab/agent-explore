@@ -38,5 +38,12 @@
       "fr",
       "de"
     ]
+  },
+  "sources": {
+    "_comment": "Multi-source search: Tavily + RSS feeds, merged and deduplicated",
+    "rss_feeds": [
+      "https://hnrss.org/frontpage",
+      "https://www.jiqizhixin.com/rss"
+    ]
   }
 }
