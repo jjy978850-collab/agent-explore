@@ -110,7 +110,7 @@ def _score_results(results: List[Dict], preferences: str) -> List[Dict]:
         payload = [{"i": i, "title": r.get("title", ""), "content": (r.get("content") or "")[:300]}
                    for i, r in enumerate(results)]
         messages = [
-            {"role": "system", "content": "你是信息质量评审。按与用户偏好的相关性、新鲜度、信息量给每条打 0-10 分。广告稿、标题党、过时重复内容低分。只输出 JSON 数组：[{\"i\":0,\"score\":8}]"},
+            {"role": "system", "content": "你是信息质量评审。按与用户偏好的相关性、新鲜度、信息量给每条打 0-10 分。广告稿、标题党、过时重复内容低分。必须为每一条都打分，输出 JSON 对象 {\"scores\":[{\"i\":0,\"score\":8},{\"i\":1,\"score\":3}]}，条数与输入一致，不要只输出一条。"},
             {"role": "user", "content": f"用户偏好：\n{preferences[:1000]}\n\n待评结果：\n{json.dumps(payload, ensure_ascii=False)}"},
         ]
         data = llm_client.chat_json(messages, cfg.get("main_model") or cfg.get("card_model") or {})
