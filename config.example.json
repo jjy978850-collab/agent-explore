@@ -47,7 +47,8 @@
     "rss_feeds": [
       "https://hnrss.org/frontpage",
       "https://www.jiqizhixin.com/rss",
-      "https://rsshub.app/36kr/news/latest"
+      "https://rsshub.app/36kr/news/latest",
+      "https://docs.tavily.com/changelog/rss.xml"
     ]
   },
   "quality_threshold": 4,
