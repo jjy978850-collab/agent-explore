@@ -1,5 +1,11 @@
 # agent-explore
 
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+![MCP](https://img.shields.io/badge/agent-connector-8A2BE2.svg)
+
+![agent-explore demo](assets/demo.svg)
+
 An agent connector: an agent that understands your preferences proactively
 recommends information as swipeable cards, like a feed. You can also ask the
 agent about a card. Recommendations combine advice with personality-matched,
@@ -74,6 +80,17 @@ agent/
 web/             swipe frontend
 server.py        HTTP server (frontend + collection API)
 ```
+
+## Roadmap
+
+- [ ] Ask the agent about a card: chat in card detail (#1)
+- [ ] Backfill translations for existing cards when a language is added (#2)
+- [ ] Preference learning from swipe behavior (#3)
+
+## Contributing
+
+Issues and pull requests are welcome. Please keep changes focused and
+describe what you tested.
 
 ## License
 

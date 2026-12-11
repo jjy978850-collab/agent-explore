@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560">
+  <rect width="900" height="560" rx="24" fill="#0f172a"/>
+  <text x="48" y="64" font-family="sans-serif" font-size="30" font-weight="bold" fill="#f8fafc">agent-explore</text>
+  <text x="48" y="96" font-family="sans-serif" font-size="16" fill="#94a3b8">An agent that knows you, recommending cards with life</text>
+  <rect x="230" y="130" width="440" height="360" rx="20" fill="#1e293b" stroke="#334155"/>
+  <text x="262" y="176" font-family="sans-serif" font-size="14" fill="#38bdf8"># AI Agent</text>
+  <text x="262" y="216" font-family="sans-serif" font-size="24" font-weight="bold" fill="#f8fafc">Multi-agent framework</text>
+  <text x="262" y="248" font-family="sans-serif" font-size="24" font-weight="bold" fill="#f8fafc">with tracing ships</text>
+  <text x="262" y="292" font-family="sans-serif" font-size="16" fill="#cbd5e1">Open-source orchestration, tool use and</text>
+  <text x="262" y="316" font-family="sans-serif" font-size="16" fill="#cbd5e1">full tracing for production agents.</text>
+  <rect x="262" y="344" width="376" height="72" rx="10" fill="#0c4a6e"/>
+  <text x="278" y="374" font-family="sans-serif" font-size="15" fill="#e0f2fe">Worth your look: tracing solves the</text>
+  <text x="278" y="398" font-family="sans-serif" font-size="15" fill="#e0f2fe">who-did-what debugging pain you hit.</text>
+  <text x="262" y="456" font-family="sans-serif" font-size="13" fill="#64748b">Click sides / swipe for a random next card</text>
+  <text x="150" y="320" font-family="sans-serif" font-size="40" fill="#475569">&#8249;</text>
+  <text x="720" y="320" font-family="sans-serif" font-size="40" fill="#475569">&#8250;</text>
+</svg>
