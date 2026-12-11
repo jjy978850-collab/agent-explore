@@ -11,7 +11,10 @@
     "api_key": "YOUR_API_KEY",
     "endpoint": "https://api.tavily.com/search",
     "max_results": 5,
-    "search_depth": "basic"
+    "search_depth": "basic",
+    "language": "",
+    "filter_by_language": false,
+    "max_age_hours": 72
   },
   "preference_files": [
     "user_preferences.md"

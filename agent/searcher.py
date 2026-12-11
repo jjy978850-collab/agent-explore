@@ -88,6 +88,16 @@ def _tavily_search(keyword: str, tavily_cfg: Dict) -> List[Dict]:
         "search_depth": tavily_cfg.get("search_depth", "basic"),
         "include_answer": False,
     }
+    # 语言偏好：默认只加权不严格过滤（英文源对技术资讯仍有价值），
+    # 配置 tavily.filter_by_language=true 才严格只留该语言
+    lang = tavily_cfg.get("language") or (cfg_mod.load().get("languages") or {}).get("default")
+    if lang:
+        payload["language"] = lang
+        if tavily_cfg.get("filter_by_language"):
+            payload["filter_by_language"] = True
+    # 缓存新鲜度上限：默认 72 小时，0=每次实时抓，-1=永不实时抓
+    if tavily_cfg.get("max_age_hours") is not None:
+        payload["max_age_hours"] = int(tavily_cfg["max_age_hours"])
     resp = requests.post(
         tavily_cfg.get("endpoint", "https://api.tavily.com/search"),
         json=payload,
