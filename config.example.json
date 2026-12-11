@@ -1,0 +1,48 @@
+{
+  "_comment": "配置说明：将 mock 设为 false 并填入真实 Key 即可启用真实模型与搜索。主模型使用 OpenAI 兼容接口（支持 DeepSeek / 通义 / Kimi / OpenAI 等）。",
+  "mock": false,
+  "main_model": {
+    "api_base": "https://apihub.agnes-ai.com/v1",
+    "api_key": "YOUR_API_KEY",
+    "model": "agnes-3.0-flash",
+    "timeout": 60
+  },
+  "card_model": {
+    "api_base": "https://apihub.agnes-ai.com/v1",
+    "api_key": "YOUR_API_KEY",
+    "model": "agnes-3.0-flash",
+    "timeout": 60
+  },
+  "tavily": {
+    "api_key": "YOUR_API_KEY",
+    "endpoint": "https://api.tavily.com/search",
+    "max_results": 5,
+    "search_depth": "basic"
+  },
+  "preference_files": [
+    "user_preferences.md"
+  ],
+  "keywords_per_file": 5,
+  "keyword_search_cooldown_hours": 24,
+  "run_interval_seconds": 3600,
+  "data_dir": "data",
+  "web_dir": "web",
+  "server_host": "0.0.0.0",
+  "server_port": 8080,
+  "languages": {
+    "_comment": "语言库：default 跟随连接端 agent 的语言；library 是已加载语言，采集时按这些语言预翻译并缓存；available 是可添加的其他语言",
+    "default": "zh-CN",
+    "library": [
+      "zh-CN"
+    ],
+    "available": [
+      "zh-TW",
+      "en",
+      "ja",
+      "ko",
+      "es",
+      "fr",
+      "de"
+    ]
+  }
+}

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>信息卡库 · 每日刷卡</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- 顶栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">▣</span>
+        <div>
+          <h1>信息卡库</h1>
+          <p class="subtitle">智能体懂你 · 主动推荐 · 随机刷卡</p>
+        </div>
+      </div>
+      <div class="actions">
+        <span id="statusBadge" class="badge">待机</span>
+        <button id="langBtn" class="btn ghost" title="语言库">🌐 <span id="langBtnLabel">简体中文</span></button>
+      </div>
+    </header>
+
+    <!-- 卡片区 -->
+    <main class="stage">
+      <div id="deck" class="deck">
+        <!-- 卡片由 JS 注入 -->
+      </div>
+
+      <div id="emptyState" class="empty hidden">
+        <div class="empty-icon">📭</div>
+        <h2>卡库还是空的</h2>
+        <p>智能体正在自动为你采集，稍等片刻刷新即可。</p>
+      </div>
+
+      <div class="nav-hint">
+        <div class="hint">点击左右 / 左右滑 随机下一张</div>
+        <div class="hint"><kbd>回车</kbd> 查看详情</div>
+        
+      </div>
+    </main>
+
+    <!-- 底部进度 -->
+    <footer class="progress-bar">
+      <span id="counter" class="counter">0 / 0</span>
+      <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+      <span id="keywordLabel" class="keyword-label">—</span>
+    </footer>
+  </div>
+
+  <!-- 详情弹层 -->
+  <div id="detailOverlay" class="overlay hidden">
+    <div class="overlay-backdrop" data-close></div>
+    <div class="detail-card">
+      <button class="close-btn" data-close aria-label="关闭">✕</button>
+      <div class="detail-keyword" id="detailKeyword"></div>
+      <h2 class="detail-title" id="detailTitle"></h2>
+      <div class="detail-tags" id="detailTags"></div>
+      <p class="detail-summary" id="detailSummary"></p>
+      <div class="detail-meta">
+        <span id="detailTime"></span>
+      </div>
+      <a id="detailLink" class="detail-link" target="_blank" rel="noopener noreferrer">
+        🔗 查看原文
+      </a>
+    </div>
+  </div>
+
+
+  <!-- 语言库面板：添加语言模块 -->
+  <div id="langOverlay" class="overlay hidden">
+    <div class="overlay-backdrop" data-lang-close></div>
+    <div class="detail-card lang-panel">
+      <button class="close-btn" data-lang-close aria-label="关闭">✕</button>
+      <h2 class="detail-title">语言库</h2>
+      <p class="lang-note">默认语言跟随连接端 agent。添加语言后，采集时会预先准备对应语言的卡片。</p>
+      <div id="langList"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
