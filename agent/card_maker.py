@@ -13,6 +13,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Dict, List
 
+import json
+
 from . import config as cfg_mod
 from . import llm_client
 from .store import load_json, save_json
@@ -92,9 +94,43 @@ def _cluster_events(results: List[Dict]) -> List[List[Dict]]:
     return clusters
 
 
+
+def _score_results(results: List[Dict], preferences: str) -> List[Dict]:
+    """质量评分：主模型按相关性/新鲜度/信息量打 0-10 分。
+
+    给别人用的考虑：阈值可配置（quality_threshold，默认 4 偏宽松），
+    评分失败时全部保留（宁可多刷一张，不误杀）；分数存进卡片，
+    前端/用户可自行判断，不做黑箱过滤。
+    """
+    cfg = cfg_mod.load()
+    threshold = float(cfg.get("quality_threshold", 4))
+    if cfg.get("mock") or threshold <= 0 or not results:
+        return results
+    try:
+        payload = [{"i": i, "title": r.get("title", ""), "content": (r.get("content") or "")[:300]}
+                   for i, r in enumerate(results)]
+        messages = [
+            {"role": "system", "content": "你是信息质量评审。按与用户偏好的相关性、新鲜度、信息量给每条打 0-10 分。广告稿、标题党、过时重复内容低分。只输出 JSON 数组：[{\"i\":0,\"score\":8}]"},
+            {"role": "user", "content": f"用户偏好：\n{preferences[:1000]}\n\n待评结果：\n{json.dumps(payload, ensure_ascii=False)}"},
+        ]
+        data = llm_client.chat_json(messages, cfg.get("main_model") or cfg.get("card_model") or {})
+        if isinstance(data, dict):
+            data = [data] if "i" in data else (data.get("scores") or data.get("results") or [])
+        scores = {int(d["i"]): float(d["score"]) for d in data if isinstance(d, dict) and "i" in d}
+    except Exception:
+        return results
+    kept = []
+    for i, r in enumerate(results):
+        score = scores.get(i)
+        if score is None or score >= threshold:
+            kept.append({**r, "quality_score": score})
+    return kept or results
+
+
 def _make_via_model(keyword: str, results: List[Dict], model_cfg: Dict) -> List[Dict]:
     if not results:
         return []
+    results = _score_results(results, _load_preferences())
     clusters = _cluster_events(results)
     payload = [
         {"group": gi, "title": r.get("title", ""), "url": r.get("url", ""),

@@ -64,6 +64,8 @@ Open http://localhost:8080 and swipe.
 - `preference_files`: preference file list
 - `languages`: language library (default follows the agent; library = loaded
   languages; available = languages you can add)
+- `quality_threshold`: quality filter 0-10, default 4 (lenient), 0 disables;
+  scoring failure keeps everything, scores are stored on cards (no black box)
 - `keyword_search_cooldown_hours`: per-keyword search cooldown (default 24)
 - `run_interval_seconds`: collection interval
 
