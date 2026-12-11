@@ -25,7 +25,7 @@
 
 ```bash
 pip install -r requirements.txt
-cp config.example.json config.json   # 填入你自己的模型与 Tavily Key
+cp config.example.json config.json   # 填入 agent 主模型与 Tavily Key（mock 模式为演示数据，填 Key 后才是真采集）
 python3 server.py
 ```
 
@@ -35,7 +35,7 @@ python3 server.py
 
 `config.json` 关键字段：
 
-- `main_model` / `card_model`：OpenAI 兼容接口（DeepSeek、通义、Kimi、Agnes 等均可），分别负责关键词提取与卡片整理
+- `main_model`：agent 主模型，默认负责全部工作（关键词提取、制卡推荐、语言库预翻译），OpenAI 兼容接口（DeepSeek、通义、Kimi、Agnes 等均可）；如需单独的卡片模型，可另加 `card_model` 覆盖
 - `tavily.api_key`：Tavily 检索 Key
 - `preference_files`：偏好文件列表
 - `keyword_search_cooldown_hours`：同一关键词的检索冷却时间（默认 24 小时）

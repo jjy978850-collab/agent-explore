@@ -17,7 +17,7 @@ _DEFAULTS: Dict[str, Any] = {
         "model": "deepseek-chat",
         "timeout": 60,
     },
-    "card_model": {},  # 留空则复用 main_model
+    "card_model": {},  # 默认 agent 主模型：留空则全部复用 main_model
     "tavily": {
         "api_key": "",
         "endpoint": "https://api.tavily.com/search",
@@ -63,7 +63,7 @@ def load(force: bool = False) -> Dict[str, Any]:
             raw = json.load(f)
     cfg = _deep_merge(_DEFAULTS, raw)
 
-    # card_model 缺省复用 main_model
+    # 默认 agent 主模型：card_model 缺省复用 main_model
     if not cfg.get("card_model"):
         cfg["card_model"] = deepcopy(cfg["main_model"])
 
