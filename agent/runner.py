@@ -64,6 +64,15 @@ def run_pipeline() -> Dict:
 
         # 2. 对检索文件中的每个关键词检索并生成卡片
         keywords = extractor.load_keywords()
+        # 关键词进化：从近期卡片标签衍生探索关键词，打破同质化
+        known = {k["keyword"] for k in keywords}
+        tag_count: Dict[str, int] = {}
+        for c in card_maker.load_cards():
+            for t in c.get("tags") or []:
+                if t and t not in known:
+                    tag_count[t] = tag_count.get(t, 0) + 1
+        for tag, _ in sorted(tag_count.items(), key=lambda x: -x[1])[:3]:
+            keywords.append({"keyword": tag, "exploration": True})
         for kw_entry in keywords:
             kw = kw_entry["keyword"]
             sres = searcher.search_keyword(kw)

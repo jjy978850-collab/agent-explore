@@ -64,8 +64,12 @@ Open http://localhost:8080 and swipe.
 - `preference_files`: preference file list
 - `languages`: language library (default follows the agent; library = loaded
   languages; available = languages you can add)
+- `card_max_age_days`: cards older than this leave the swipe pool (default 14, 0 = never)
+- `fast_cooldown_hours`: cooldown for news-like keywords (default 6; others 24)
 - `quality_threshold`: quality filter 0-10, default 4 (lenient), 0 disables;
-  scoring failure keeps everything, scores are stored on cards (no black box)
+  scoring failure keeps everything, scores are stored on cards (no black box).
+  Note: scoring adds one extra model call per batch — free on free tiers,
+  a real cost on paid models; set 0 to disable
 - `keyword_search_cooldown_hours`: per-keyword search cooldown (default 24)
 - `run_interval_seconds`: collection interval
 

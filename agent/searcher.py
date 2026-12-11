@@ -17,6 +17,7 @@ import requests
 
 from . import config as cfg_mod
 from .store import load_json, save_json
+from .log import log
 
 
 def _now() -> datetime:
@@ -139,7 +140,8 @@ def _rss_search(keyword: str, feeds: List[str]) -> List[Dict]:
             resp = requests.get(feed, timeout=15, headers={"User-Agent": "agent-explore/1.0"})
             resp.raise_for_status()
             root = ET.fromstring(resp.content)
-        except Exception:
+        except Exception as e:
+            log(f"[rss] {feed}: {e}")
             continue
         for item in root.iter("item"):
             title = (item.findtext("title") or "").strip()
@@ -178,7 +180,9 @@ def _merge_sources(*groups: List[Dict]) -> List[Dict]:
 def search_keyword(keyword: str, force: bool = False) -> Dict:
     """检索单个关键词。返回 {keyword, cached, results, error}。"""
     cfg = cfg_mod.load()
-    hours = float(cfg.get("keyword_search_cooldown_hours", 24))
+    # 分层采集：快讯类关键词冷却短，深度类长
+    fast = any(w in keyword for w in ("新闻", "动态", "发布", "快讯", "news"))
+    hours = float(cfg.get("fast_cooldown_hours", 6)) if fast else float(cfg.get("keyword_search_cooldown_hours", 24))
     mode = current_mode()
     cache = load_cache()
 
@@ -199,8 +203,8 @@ def search_keyword(keyword: str, force: bool = False) -> Dict:
             groups = []
             try:
                 groups.append(_tavily_search(keyword, cfg["tavily"]))
-            except Exception:
-                pass
+            except Exception as e:
+                log(f"[tavily] {keyword}: {e}")
             feeds = (cfg.get("sources") or {}).get("rss_feeds") or []
             if feeds:
                 groups.append(_rss_search(keyword, feeds))

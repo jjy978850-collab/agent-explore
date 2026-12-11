@@ -40,12 +40,15 @@
     ]
   },
   "sources": {
-    "_comment": "Multi-source search: Tavily + RSS feeds, merged and deduplicated",
+    "_comment": "Multi-source: Tavily + RSS feeds (edit to your own subscriptions), merged and deduplicated",
     "rss_feeds": [
       "https://hnrss.org/frontpage",
-      "https://www.jiqizhixin.com/rss"
+      "https://www.jiqizhixin.com/rss",
+      "https://rsshub.app/36kr/news/latest"
     ]
   },
   "quality_threshold": 4,
-  "_quality_comment": "Quality filter threshold 0-10, default 4 (lenient); 0 disables. Scoring failure keeps everything."
+  "_quality_comment": "Quality filter threshold 0-10, default 4 (lenient); 0 disables. Scoring failure keeps everything.",
+  "card_max_age_days": 14,
+  "fast_cooldown_hours": 6
 }

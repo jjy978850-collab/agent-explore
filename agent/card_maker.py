@@ -16,6 +16,7 @@ from typing import Dict, List
 import json
 
 from . import config as cfg_mod
+from .log import log
 from . import llm_client
 from .store import load_json, save_json
 from .translator import prepare_translations
@@ -25,7 +26,30 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def load_cards() -> List[Dict]:
+def load_cards(include_stale: bool = False) -> List[Dict]:
+    cards = _load_cards_raw()
+    if include_stale:
+        return cards
+    # 卡片过期：超过 card_max_age_days（默认14天）的卡移出刷卡池，文件里保留
+    from datetime import datetime, timedelta, timezone
+    days = float(cfg_mod.load().get("card_max_age_days", 14))
+    if days <= 0:
+        return cards
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    fresh = []
+    for c in cards:
+        try:
+            ts = datetime.fromisoformat(c.get("created_at", ""))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone.utc)
+            if ts >= cutoff:
+                fresh.append(c)
+        except Exception:
+            fresh.append(c)
+    return fresh or cards
+
+
+def _load_cards_raw() -> List[Dict]:
     return load_json(cfg_mod.data_path("cards.json"), [])
 
 
@@ -77,15 +101,19 @@ def _cluster_events(results: List[Dict]) -> List[List[Dict]]:
     import re
 
     def tokens(title: str):
-        return set(re.findall(r"[a-z0-9]+|[\u4e00-\u9fff]{2,}", (title or "").lower()))
+        text = (title or "").lower()
+        toks = set(re.findall(r"[a-z0-9]+", text))
+        for run in re.findall(r"[\u4e00-\u9fff]+", text):
+            toks.update(run[i:i+2] for i in range(len(run) - 1))
+        return toks
 
     clusters: List[List[Dict]] = []
     for r in results:
-        rt = tokens(r.get("title", ""))
+        rt = tokens(r.get("title", "") + " " + (r.get("content") or "")[:120])
         placed = False
         for cluster in clusters:
-            ct = tokens(cluster[0].get("title", ""))
-            if rt and ct and len(rt & ct) / max(1, len(rt | ct)) >= 0.3:
+            ct = tokens(cluster[0].get("title", "") + " " + (cluster[0].get("content") or "")[:120])
+            if rt and ct and len(rt & ct) / max(1, len(rt | ct)) >= 0.25:
                 cluster.append(r)
                 placed = True
                 break
@@ -117,7 +145,8 @@ def _score_results(results: List[Dict], preferences: str) -> List[Dict]:
         if isinstance(data, dict):
             data = [data] if "i" in data else (data.get("scores") or data.get("results") or [])
         scores = {int(d["i"]): float(d["score"]) for d in data if isinstance(d, dict) and "i" in d}
-    except Exception:
+    except Exception as e:
+        log(f"[quality] scoring failed, keeping all: {e}")
         return results
     kept = []
     for i, r in enumerate(results):
@@ -228,7 +257,7 @@ def _mode() -> str:
 
 def ingest_cards(keyword: str, raw_cards: List[Dict]) -> Dict:
     """把生成的卡片并入卡库（按 url 去重）。返回 {added, total}。"""
-    cards = load_cards()
+    cards = load_cards(include_stale=True)
     existing_urls = {c["url"] for c in cards}
     mode = _mode()
     added = 0
@@ -268,7 +297,7 @@ def make_cards_for_keyword(keyword: str, results: List[Dict]) -> Dict:
         return {"keyword": keyword, "generated": 0, "added": 0, "error": None}
 
     # 已有卡片覆盖的结果无需再次调用模型整理
-    existing_urls = {c["url"] for c in load_cards()}
+    existing_urls = {c["url"] for c in load_cards(include_stale=True)}
     pending = [r for r in results if r.get("url") not in existing_urls]
     if not pending:
         return {
