@@ -1,59 +1,78 @@
 # agent-explore
 
-智能体信息连接器：通过智能体了解你的偏好来主动推荐信息，如同动态一样刷卡，也可以拿信息卡问智能体；推荐结合建议并符合性格地通俗化表达，让信息卡片更有灵性，让你更有看的兴趣。
+An agent connector: an agent that understands your preferences proactively
+recommends information as swipeable cards, like a feed. You can also ask the
+agent about a card. Recommendations combine advice with personality-matched,
+colloquial expression, so cards feel alive and worth reading.
 
-一个**智能体连接器**：通过智能体了解你的偏好，主动为你推荐信息。
+Most products either let a platform algorithm decide what you see, or make you
+search yourself. This project flips it: the agent knows you first, watches the
+world for you, then tells you in words you actually want to read.
 
-同类产品要么是平台算法决定你看什么，要么是你主动去搜索。这个项目反过来——智能体先懂你，再替你盯世界，最后用你听得进去的话讲给你。
+## Core ideas
 
-## 核心想法
+- **The agent knows you**: a preference file records what you care about, your
+  personality, and how you like things expressed; the agent extracts keywords
+  and decides what to collect
+- **Proactive recommendations**: no searching needed; the agent collects on a
+  schedule and pushes information cards you swipe through like a feed
+- **Cards with life**: not cold title-plus-summary, but advice combined with
+  personality-matched colloquial expression
+- **Ask about a card**: swipe to an interesting card and ask the agent about it
 
-- **智能体懂你**：偏好文件记录你关心什么、是什么性格、喜欢什么表达方式，智能体据此提取关键词、决定采集方向
-- **主动推荐**：不用你搜索，智能体定期联网采集，整理成信息卡主动推给你，像动态流一样刷
-- **卡片有灵性**：推荐不是冷冰冰的标题加摘要，而是结合建议、符合你性格的通俗化表达，让信息卡更有看头
-- **拿卡问智能体**：刷到感兴趣的卡，可以直接就这张卡向智能体追问，聊下去
+## How it works
 
-## 它怎么工作
+1. **Preference-driven**: write what you care about in `user_preferences.md`;
+   the agent main model extracts keywords
+2. **No duplicate extraction**: local JSON records MD5 hashes of processed
+   files; unchanged preferences are not re-extracted
+3. **Web search**: Tavily Search API per keyword, each keyword searched at
+   most once per 24 hours
+4. **Card making**: results become Chinese information cards (title, summary,
+   recommendation, tags, source link), deduplicated by URL
+5. **Swipe UI**: cards in random order; click sides or swipe for a random
+   next card; Enter for details
+6. **Language library**: default language follows the connected agent; add
+   other languages in the panel and cards are pre-translated at collection
+   time and cached, never translated in real time
 
-1. **偏好驱动**：在 `user_preferences.md` 写下你关心什么方向，智能体用主模型从中提取关键词
-2. **防重复提取**：本地 JSON 记录已处理文件的 MD5 哈希，偏好文件没变就不重复提取
-3. **联网检索**：通过 Tavily Search API 按关键词检索，同一关键词 24 小时只检索一次
-4. **制卡入库**：检索结果由卡片模型整理成中文信息卡（标题、摘要、核心标签、原文链接），按 URL 去重存入卡库
-5. **刷卡前端**：信息卡无序排列，鼠标滚轮换卡、可回滚，左键查看内容并打开原文
-
-## 快速开始
+## Quick start
 
 ```bash
 pip install -r requirements.txt
-cp config.example.json config.json   # 填入 agent 主模型与 Tavily Key（mock 模式为演示数据，填 Key 后才是真采集）
+cp config.example.json config.json   # fill in agent main model + Tavily keys (mock mode is demo data; real keys = real collection)
 python3 server.py
 ```
 
-打开 http://localhost:8080 即可刷卡。
+Open http://localhost:8080 and swipe.
 
-## 配置说明
+## Configuration
 
-`config.json` 关键字段：
+- `main_model`: the agent main model, used for everything by default
+  (keyword extraction, card recommendations, language pre-translation).
+  Any OpenAI-compatible API (DeepSeek, Qwen, Kimi, Agnes, ...).
+  Add `card_model` only if you want a separate card model.
+- `tavily.api_key`: Tavily search key
+- `preference_files`: preference file list
+- `languages`: language library (default follows the agent; library = loaded
+  languages; available = languages you can add)
+- `keyword_search_cooldown_hours`: per-keyword search cooldown (default 24)
+- `run_interval_seconds`: collection interval
 
-- `main_model`：agent 主模型，默认负责全部工作（关键词提取、制卡推荐、语言库预翻译），OpenAI 兼容接口（DeepSeek、通义、Kimi、Agnes 等均可）；如需单独的卡片模型，可另加 `card_model` 覆盖
-- `tavily.api_key`：Tavily 检索 Key
-- `preference_files`：偏好文件列表
-- `keyword_search_cooldown_hours`：同一关键词的检索冷却时间（默认 24 小时）
-- `run_interval_seconds`：周期采集间隔
-
-## 项目结构
+## Project layout
 
 ```
 agent/
-  extractor.py   关键词提取（MD5 防重复）
-  searcher.py    联网检索（24h 冷却去重）
-  card_maker.py  信息卡生成与入库（URL 去重）
-  llm_client.py  OpenAI 兼容模型客户端
-  runner.py      采集流水线编排与周期调度
-  store.py       本地存储
-  hasher.py      文件哈希
-web/             刷卡前端
-server.py        HTTP 服务（前端 + 采集 API）
+  extractor.py   keyword extraction (MD5 dedupe)
+  searcher.py    web search (24h cooldown dedupe)
+  card_maker.py  card generation with recommendation (URL dedupe)
+  translator.py  language-library pre-translation cache
+  llm_client.py  OpenAI-compatible model client
+  runner.py      collection pipeline + scheduler
+  store.py       local storage
+  hasher.py      file hashing
+web/             swipe frontend
+server.py        HTTP server (frontend + collection API)
 ```
 
 ## License
