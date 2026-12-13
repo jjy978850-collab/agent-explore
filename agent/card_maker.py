@@ -87,7 +87,8 @@ def _load_preferences() -> str:
     """读取偏好文件：智能体了解用户的依据（偏好+性格+表达方式）。"""
     cfg = cfg_mod.load()
     texts = []
-    for name in cfg.get("preference_files", ["user_preferences.md"]):
+    # 用绝对路径：从任意目录启动 server.py 都能读到偏好文件
+    for name in cfg.get("preference_files_abs") or cfg.get("preference_files", []):
         try:
             texts.append(pathlib.Path(name).read_text(encoding="utf-8"))
         except OSError:
@@ -97,8 +98,13 @@ def _load_preferences() -> str:
 
 
 def _cluster_events(results: List[Dict]) -> List[List[Dict]]:
-    """事件聚合：标题词集相似的结果归为同一事件，制卡时合并成一张。"""
-    import re
+    """事件聚合：标题词集相似的结果归为同一事件，制卡时合并成一张。
+
+    阈值可配置（event_cluster_threshold，默认 0.35）：调高合并更少、
+    卡片更多；调低合并更多。只和每组第一条（代表）比相似度，
+    避免链式合并把不同事件滚雪球并成一组。
+    """
+    threshold = float(cfg_mod.load().get("event_cluster_threshold", 0.35))
 
     def tokens(title: str):
         text = (title or "").lower()
@@ -107,18 +113,22 @@ def _cluster_events(results: List[Dict]) -> List[List[Dict]]:
             toks.update(run[i:i+2] for i in range(len(run) - 1))
         return toks
 
+    def result_tokens(r: Dict):
+        return tokens(r.get("title", "") + " " + (r.get("content") or "")[:120])
+
     clusters: List[List[Dict]] = []
+    representatives = []  # 与 clusters 一一对应的代表词集，避免重复分词
     for r in results:
-        rt = tokens(r.get("title", "") + " " + (r.get("content") or "")[:120])
+        rt = result_tokens(r)
         placed = False
-        for cluster in clusters:
-            ct = tokens(cluster[0].get("title", "") + " " + (cluster[0].get("content") or "")[:120])
-            if rt and ct and len(rt & ct) / max(1, len(rt | ct)) >= 0.25:
+        for cluster, ct in zip(clusters, representatives):
+            if rt and ct and len(rt & ct) / max(1, len(rt | ct)) >= threshold:
                 cluster.append(r)
                 placed = True
                 break
         if not placed:
             clusters.append([r])
+            representatives.append(rt)
     return clusters
 
 
@@ -190,6 +200,8 @@ def _make_via_model(keyword: str, results: List[Dict], model_cfg: Dict) -> List[
     if not isinstance(data, list):
         raise llm_client.LLMError("模型未返回卡片数组")
 
+    # 质量分按 url 回填到卡片（README 承诺分数存卡、不做黑箱过滤）
+    score_by_url = {r.get("url"): r.get("quality_score") for r in results}
     cards: List[Dict] = []
     for item in data:
         if not isinstance(item, dict):
@@ -205,6 +217,7 @@ def _make_via_model(keyword: str, results: List[Dict], model_cfg: Dict) -> List[
                 "sources": [str(u).strip() for u in (item.get("sources") or []) if str(u).strip()],
                 "tags": [str(t).strip() for t in (item.get("tags") or []) if str(t).strip()],
                 "url": url,
+                "quality_score": score_by_url.get(url),
             }
         )
     return cards
@@ -278,6 +291,7 @@ def ingest_cards(keyword: str, raw_cards: List[Dict]) -> Dict:
                 "translations": c.get("translations") or {},
                 "sources": c.get("sources") or [],
                 "tags": c.get("tags") or [],
+                "quality_score": c.get("quality_score"),
                 "url": url,
                 "keyword": keyword,
                 "mode": mode,

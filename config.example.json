@@ -52,6 +52,8 @@
     ]
   },
   "quality_threshold": 4,
+  "event_cluster_threshold": 0.35,
+  "_cluster_comment": "Event clustering similarity 0-1, default 0.35. Higher = fewer merges, more cards; lower = more merging. Raise it if different stories get merged into one card.",
   "_quality_comment": "Quality filter threshold 0-10, default 4 (lenient); 0 disables. Scoring failure keeps everything.",
   "card_max_age_days": 14,
   "fast_cooldown_hours": 6

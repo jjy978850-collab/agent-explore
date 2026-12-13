@@ -71,6 +71,10 @@ Open http://localhost:8080 and swipe.
   Note: scoring adds one extra model call per batch — free on free tiers,
   a real cost on paid models; set 0 to disable
 - `keyword_search_cooldown_hours`: per-keyword search cooldown (default 24)
+- `event_cluster_threshold`: event clustering similarity 0-1 (default 0.35).
+  Higher = fewer merges, more cards; lower = more merging. Raise it if
+  different stories get merged into one card, lower it if the same story
+  shows up as several cards
 - `run_interval_seconds`: collection interval
 
 ## Project layout
@@ -94,6 +98,12 @@ server.py        HTTP server (frontend + collection API)
 - [ ] Ask the agent about a card: chat in card detail (#1)
 - [ ] Backfill translations for existing cards when a language is added (#2)
 - [ ] Preference learning from swipe behavior (#3)
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests   # stdlib only, no extra deps
+```
 
 ## Contributing
 
