@@ -17,7 +17,7 @@ import json
 
 from . import config as cfg_mod
 from .log import log
-from . import llm_client
+from . import llm_client, swipe_learning
 from .store import load_json, save_json
 from .translator import prepare_translations
 
@@ -26,15 +26,16 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def load_cards(include_stale: bool = False) -> List[Dict]:
+def load_cards(include_stale: bool = False, ranked: bool = True) -> List[Dict]:
     cards = _load_cards_raw()
     if include_stale:
-        return cards
+        # 入库等内部路径用 ranked=False，避免 preference_score 写回 cards.json
+        return swipe_learning.rank_cards(cards) if ranked else cards
     # 卡片过期：超过 card_max_age_days（默认14天）的卡移出刷卡池，文件里保留
     from datetime import datetime, timedelta, timezone
     days = float(cfg_mod.load().get("card_max_age_days", 14))
     if days <= 0:
-        return cards
+        return swipe_learning.rank_cards(cards) if ranked else cards
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
     fresh = []
     for c in cards:
@@ -46,7 +47,8 @@ def load_cards(include_stale: bool = False) -> List[Dict]:
                 fresh.append(c)
         except Exception:
             fresh.append(c)
-    return fresh or cards
+    fresh = fresh or cards
+    return swipe_learning.rank_cards(fresh) if ranked else fresh
 
 
 def _load_cards_raw() -> List[Dict]:
@@ -93,7 +95,14 @@ def _load_preferences() -> str:
             texts.append(pathlib.Path(name).read_text(encoding="utf-8"))
         except OSError:
             pass
-    return "\n".join(texts) or "（暂无偏好记录，按通用通俗风格推荐）"
+    base = "\n".join(texts) or "（暂无偏好记录，按通用通俗风格推荐）"
+    # 刷卡学到的主题/风格偏好附在后面；无历史或学习失败时不影响制卡
+    try:
+        learned = swipe_learning.preference_prompt()
+    except Exception as e:  # noqa: BLE001
+        log(f"[swipe-learning] prompt summary failed: {e}")
+        learned = ""
+    return f"{base}\n\n{learned}" if learned else base
 
 
 
@@ -270,7 +279,7 @@ def _mode() -> str:
 
 def ingest_cards(keyword: str, raw_cards: List[Dict]) -> Dict:
     """把生成的卡片并入卡库（按 url 去重）。返回 {added, total}。"""
-    cards = load_cards(include_stale=True)
+    cards = load_cards(include_stale=True, ranked=False)
     existing_urls = {c["url"] for c in cards}
     mode = _mode()
     added = 0
@@ -311,7 +320,7 @@ def make_cards_for_keyword(keyword: str, results: List[Dict]) -> Dict:
         return {"keyword": keyword, "generated": 0, "added": 0, "error": None}
 
     # 已有卡片覆盖的结果无需再次调用模型整理
-    existing_urls = {c["url"] for c in load_cards(include_stale=True)}
+    existing_urls = {c["url"] for c in load_cards(include_stale=True, ranked=False)}
     pending = [r for r in results if r.get("url") not in existing_urls]
     if not pending:
         return {

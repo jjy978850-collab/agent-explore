@@ -41,6 +41,9 @@ _DEFAULTS: Dict[str, Any] = {
     "event_cluster_threshold": 0.35,
     # 卡片过期天数，0 = 永不过期
     "card_max_age_days": 14,
+    # 刷卡偏好学习：留下/滑走调整后续推荐权重（本地统计，不调模型）。
+    # enabled 关掉或 strength 设 0 即回到原推荐；strength 越大影响越明显（0-3）。
+    "swipe_learning": {"enabled": True, "strength": 1.0},
     "languages": {
         "default": "zh-CN",
         "library": ["zh-CN"],
@@ -64,7 +67,7 @@ def _validate(cfg: Dict[str, Any]) -> None:
 
     if not isinstance(cfg.get("mock"), bool):
         fail("mock", "布尔值 true/false", cfg.get("mock"))
-    for key in ("main_model", "card_model", "tavily", "languages", "sources"):
+    for key in ("main_model", "card_model", "tavily", "languages", "sources", "swipe_learning"):
         if not isinstance(cfg.get(key), dict):
             fail(key, "对象 {}", cfg.get(key))
     prefs = cfg.get("preference_files")
@@ -89,6 +92,12 @@ def _validate(cfg: Dict[str, Any]) -> None:
     num("quality_threshold", 0, 10)
     num("event_cluster_threshold", 0, 1)
     num("card_max_age_days", 0, 3650)
+    swipe = cfg.get("swipe_learning") or {}
+    if not isinstance(swipe.get("enabled", True), bool):
+        fail("swipe_learning.enabled", "布尔值 true/false", swipe.get("enabled"))
+    strength = swipe.get("strength", 1.0)
+    if isinstance(strength, bool) or not isinstance(strength, (int, float)) or not 0 <= float(strength) <= 3:
+        fail("swipe_learning.strength", "0~3 的数字", strength)
 
 
 def _deep_merge(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:

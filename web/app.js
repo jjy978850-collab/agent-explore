@@ -140,9 +140,15 @@
       counterEl.textContent = "0 / 0";
       fillEl.style.width = "0%";
       keywordLabelEl.textContent = "—";
+      const kb = $("keepBtn"), sb = $("skipBtn");
+      if (kb) kb.disabled = true;
+      if (sb) sb.disabled = true;
       return;
     }
     emptyEl.classList.add("hidden");
+    const kb = $("keepBtn"), sb = $("skipBtn");
+    if (kb) kb.disabled = false;
+    if (sb) sb.disabled = false;
 
     // 环形取后面两张作为堆叠
     const n1 = (pos + 1) % total;
@@ -171,10 +177,24 @@
     animating = true;
     history.push(pos);
     if (history.length > 200) history.shift();
-    // 自动随机下一张：避开当前这张，像动态流一样刷
+    // 下一张：按偏好分加权随机（留下多的主题/风格更容易出现，
+    // 滑走多的更少出现；没有刷卡历史时分数全 0，就是原来的均匀随机）
     if (deck.length > 1) {
+      let totalWeight = 0;
+      const weights = deck.map((cardIdx, i) => {
+        if (i === pos) return 0;
+        const score = cards[cardIdx].preference_score || 0;
+        const w = Math.exp(Math.max(-3, Math.min(3, 2 * score)));
+        totalWeight += w;
+        return w;
+      });
+      let pick = Math.random() * totalWeight;
       let next = pos;
-      while (next === pos) next = Math.floor(Math.random() * deck.length);
+      for (let i = 0; i < weights.length; i++) {
+        pick -= weights[i];
+        if (pick <= 0 && weights[i] > 0) { next = i; break; }
+      }
+      if (next === pos) next = (pos + 1) % deck.length;
       pos = next;
     }
     render(dir > 0 ? "next" : "prev");
@@ -191,6 +211,31 @@
     pos = prev;
     render(dir);
     toast("已回滚到上一张");
+  }
+
+  // 留下/滑走：把信号发给后端学权重，失败也不挡刷卡
+  async function recordSwipe(action) {
+    const c = cards[deck[pos]];
+    if (!c || !c.id) return;
+    try {
+      const res = await fetch("/api/swipe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ card_id: c.id, action }),
+      });
+      const data = await res.json();
+      if (data && data.scores) {
+        cards.forEach((card) => {
+          if (card.id in data.scores) card.preference_score = data.scores[card.id];
+        });
+      }
+    } catch { /* 学习失败不影响刷卡 */ }
+  }
+
+  function swipe(action) {
+    if (deck.length === 0 || animating) return;
+    recordSwipe(action);
+    navigate(action === "keep" ? -1 : 1);
   }
 
   function reshuffle() {
@@ -329,7 +374,7 @@
       el.style.transition = "";
       el.style.transform = "";
       if (wasDrag && Math.abs(dx) > 60) {
-        navigate(dx < 0 ? 1 : -1); // 左滑下一张，右滑上一张
+        swipe(dx < 0 ? "skip" : "keep"); // 左滑=滑走，右滑=留下
       } else if (!wasDrag) {
         // 单击：按点击位置分左右
         const rect = el.getBoundingClientRect();
@@ -346,9 +391,13 @@
       const overlayOpen = !$("detailOverlay").classList.contains("hidden");
       if (e.key === "Escape") { closeDetail(); return; }
       if (overlayOpen) return;
-      if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " ") {
+      if (e.key === "ArrowRight") {
+        e.preventDefault(); swipe("keep");
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault(); swipe("skip");
+      } else if (e.key === "ArrowDown" || e.key === " ") {
         e.preventDefault(); navigate(1);
-      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      } else if (e.key === "ArrowUp") {
         e.preventDefault(); navigate(-1);
       } else if (e.key === "Backspace") {
         e.preventDefault(); rollback();
@@ -373,6 +422,9 @@
     $("langOverlay").addEventListener("click", (e) => {
       if (e.target.dataset.langClose !== undefined) $("langOverlay").classList.add("hidden");
     });
+    const keepBtn = $("keepBtn"), skipBtn = $("skipBtn");
+    if (keepBtn) keepBtn.addEventListener("click", () => swipe("keep"));
+    if (skipBtn) skipBtn.addEventListener("click", () => swipe("skip"));
     await fetchCards("init");
     triggerRun(); // 打开即自动采集，像动态一样不用点任何按钮
     fetchStatus();

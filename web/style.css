@@ -272,3 +272,13 @@ html, body {
 .card-recommendation { margin-top: 10px; padding: 10px 12px; border-left: 3px solid #4a90d9; background: rgba(74,144,217,.08); border-radius: 6px; font-size: 14px; line-height: 1.6; }
 
 .lang-panel{max-width:420px}.lang-note{font-size:13px;opacity:.75;margin:6px 0 14px}.lang-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid rgba(128,128,128,.18)}.lang-name{flex:1}.lang-name em{font-style:normal;font-size:12px;opacity:.6}
+
+/* ---------- 留下 / 滑走 ---------- */
+.swipe-actions {
+  position: absolute; bottom: 44px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 16px; z-index: 5;
+}
+.swipe-btn { border-radius: 999px; padding: 10px 26px; font-size: 14px; font-weight: 600; }
+.swipe-btn.keep { color: #7ee787; border-color: rgba(126,231,135,0.45); }
+.swipe-btn.skip { color: #f2a3a3; border-color: rgba(242,163,163,0.4); }
+.swipe-btn:disabled { opacity: .35; cursor: default; transform: none; }

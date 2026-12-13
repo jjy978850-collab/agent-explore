@@ -38,9 +38,15 @@ world for you, then tells you in words you actually want to read.
 4. **Event aggregation + card making**: reports of the same event are
    clustered and merged into one card (extra links kept in `sources`);
    cards carry title, summary, recommendation, tags, source link
-5. **Swipe UI**: cards in random order; click sides or swipe for a random
-   next card; Enter for details
-6. **Language library**: default language follows the connected agent; add
+5. **Swipe UI**: swipe right (or ♥) to keep a card, swipe left (or ✕) to
+   skip it; click sides to browse without recording; Enter for details
+6. **Swipe preference learning**: keep/skip signals update local topic and
+   expression-style weights (`data/swipe_preferences.json`, inspectable via
+   `GET /api/preferences`); later cards are ranked and drawn with those
+   weights, and the learned summary is fed back into card making. Pure local
+   statistics — no model call per swipe. With no swipe history the original
+   order is unchanged
+7. **Language library**: default language follows the connected agent; add
    other languages in the panel and cards are pre-translated at collection
    time and cached, never translated in real time
 
@@ -76,6 +82,8 @@ Open http://localhost:8080 and swipe.
   different stories get merged into one card, lower it if the same story
   shows up as several cards
 - `run_interval_seconds`: collection interval
+- `swipe_learning.enabled` / `swipe_learning.strength`: keep/skip preference
+  learning on/off and strength 0-3 (default on, 1.0; 0 = original order)
 
 ## Project layout
 
@@ -84,6 +92,7 @@ agent/
   extractor.py   keyword extraction (MD5 dedupe)
   searcher.py    web search (24h cooldown dedupe)
   card_maker.py  card generation with recommendation (URL dedupe)
+  swipe_learning.py  keep/skip topic + style weights and card ranking
   translator.py  language-library pre-translation cache
   llm_client.py  OpenAI-compatible model client
   runner.py      collection pipeline + scheduler
@@ -97,7 +106,7 @@ server.py        HTTP server (frontend + collection API)
 
 - [ ] Ask the agent about a card: chat in card detail (#1)
 - [ ] Backfill translations for existing cards when a language is added (#2)
-- [ ] Preference learning from swipe behavior (#3)
+- [x] Preference learning from swipe behavior (#3)
 
 ## Tests
 

@@ -56,5 +56,10 @@
   "_cluster_comment": "Event clustering similarity 0-1, default 0.35. Higher = fewer merges, more cards; lower = more merging. Raise it if different stories get merged into one card.",
   "_quality_comment": "Quality filter threshold 0-10, default 4 (lenient); 0 disables. Scoring failure keeps everything.",
   "card_max_age_days": 14,
-  "fast_cooldown_hours": 6
+  "fast_cooldown_hours": 6,
+  "swipe_learning": {
+    "enabled": true,
+    "strength": 1.0
+  },
+  "_swipe_learning_comment": "Swipe preference learning: keep/skip signals adjust later recommendation weights (local stats, no model calls). Set enabled=false or strength=0 for the original order; strength 0-3, higher = stronger effect."
 }

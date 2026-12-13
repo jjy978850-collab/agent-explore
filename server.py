@@ -10,7 +10,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-from agent import card_maker, config as cfg_mod, extractor, runner
+from agent import card_maker, config as cfg_mod, extractor, runner, swipe_learning
 
 CONFIG = cfg_mod.load()
 WEB_DIR = CONFIG["web_dir_abs"]
@@ -66,6 +66,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/cards":
             self._send_json({"cards": card_maker.load_cards()})
             return
+        if path == "/api/preferences":
+            # 刷卡学到的权重，打开就能核查（无历史时 counts 全 0）
+            self._send_json({"profile": swipe_learning.load_profile()})
+            return
         if path == "/api/keywords":
             self._send_json({"keywords": extractor.load_keywords()})
             return
@@ -84,14 +88,66 @@ class Handler(BaseHTTPRequestHandler):
         self._send_file(os.path.join(WEB_DIR, safe))
 
     # ---------- POST ----------
+    def _read_json_body(self):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0 or length > 65536:
+            return None
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            return None
+
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/api/swipe":
+            self._handle_swipe()
+            return
         if parsed.path == "/api/run":
             # 后台触发，避免阻塞请求
             threading.Thread(target=runner.run_pipeline, daemon=True).start()
             self._send_json({"ok": True, "message": "已触发采集任务"})
             return
         self._send_json({"error": "method not allowed"}, 405)
+
+    def _handle_swipe(self):
+        """记录留下/滑走：更新本地权重，返回画像和每张卡的新分数。
+
+        学习失败只回 recorded=false，绝不挡住用户继续刷卡。
+        """
+        body = self._read_json_body()
+        if not isinstance(body, dict):
+            self._send_json({"error": "invalid json body"}, 400)
+            return
+        action = swipe_learning.normalize_action(body.get("action"))
+        if action is None:
+            self._send_json({"error": "action must be keep or skip"}, 400)
+            return
+        card_id = str(body.get("card_id") or body.get("id") or "")
+        cards = card_maker.load_cards(include_stale=True, ranked=False)
+        card = next((c for c in cards if str(c.get("id")) == card_id), None)
+        if card is None:
+            self._send_json({"error": "card not found"}, 404)
+            return
+        enabled, _ = swipe_learning.settings()
+        if not enabled:
+            self._send_json({"ok": True, "recorded": False, "reason": "disabled"})
+            return
+        try:
+            profile = swipe_learning.record_swipe(card, action)
+        except Exception as e:  # noqa: BLE001
+            self._send_json({"ok": True, "recorded": False, "reason": str(e)})
+            return
+        ranked = swipe_learning.rank_cards(cards, profile=profile)
+        self._send_json({
+            "ok": True,
+            "recorded": True,
+            "action": action,
+            "profile": profile,
+            "scores": {str(c.get("id")): c["preference_score"] for c in ranked},
+        })
 
 
 def main():
